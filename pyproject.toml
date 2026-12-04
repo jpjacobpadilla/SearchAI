@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "search-ai-core"
-version = "2.0.4"
+version = "2.0.5"
 description = "Search the web with advanced filters and LLM-friendly output formats!"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.10"
@@ -18,9 +18,9 @@ keywords = [
     "data", "ai", "web-crawler", "llm"
 ]
 dependencies = [
-    "curl-cffi>=0.13.0",
+    "curl-cffi>=0.17.0",
     "html2text>=2025.4.15",
-    "lxml>=5.4.0",
+    "lxml>=6.1.0",
     "nest-asyncio>=1.6.0",
     "playwright>=1.52.0",
     "publicsuffix2>=2.20191221",
