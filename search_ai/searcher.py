@@ -9,6 +9,7 @@ from tenacity import retry, stop_after_attempt, wait_fixed, retry_if_exception_t
 
 from .proxy import Proxy
 from .filters import Filters
+from .exceptions import RateLimitedError
 from .parse import parse_search
 from .search_result import SearchResult, SearchResults, AsyncSearchResult, AsyncSearchResults
 
@@ -18,13 +19,25 @@ SLEEP_TIME = 0.25
 
 HEADERS = {'origin': 'https://lite.duckduckgo.com', 'referer': 'https://lite.duckduckgo.com/'}
 
+# DuckDuckGo throttles with a 202 bot-challenge page rather than an error status
+RATE_LIMIT_STATUS_CODES = {202, 403, 429}
+CHALLENGE_MARKERS = ('id="challenge-form"', 'anomaly-modal')
+
 retry_curl = partial(
     retry,
     stop=stop_after_attempt(2),
     wait=wait_fixed(2),
-    retry=retry_if_exception_type(HTTPError),
+    retry=retry_if_exception_type((HTTPError, RateLimitedError)),
     reraise=True,
 )
+
+
+def _check_response(resp) -> str:
+    if resp.status_code in RATE_LIMIT_STATUS_CODES or any(marker in resp.text for marker in CHALLENGE_MARKERS):
+        raise RateLimitedError(resp.status_code)
+
+    resp.raise_for_status()
+    return resp.text
 
 
 def search(
@@ -40,7 +53,11 @@ def search(
     compiled_query = query + (f' {compiled_filters}' if compiled_filters else '')
 
     while len(results) < count:
-        response = _request(compiled_query, filters, offset, proxy)
+        try:
+            response = _request(compiled_query, filters, offset, proxy)
+        except RateLimitedError as e:
+            e.results = results
+            raise
         new_results = parse_search(response)
 
         if not new_results:
@@ -72,7 +89,11 @@ async def async_search(
     compiled_query = query + (f' {compiled_filters}' if compiled_filters else '')
 
     while len(results) < count:
-        response = await _async_request(compiled_query, filters, offset, proxy)
+        try:
+            response = await _async_request(compiled_query, filters, offset, proxy)
+        except RateLimitedError as e:
+            e.results = results
+            raise
         new_results = parse_search(response)
 
         if not new_results:
@@ -112,8 +133,7 @@ def _request(
 
     with curl.Session(proxy=proxy.to_httpx_proxy_url() if proxy else None) as session:
         resp = session.post(BASE_URL, data=data, headers=HEADERS)
-        resp.raise_for_status()
-        return resp.text
+        return _check_response(resp)
 
 
 @retry_curl()
@@ -137,5 +157,4 @@ async def _async_request(
 
     async with curl.AsyncSession(proxy=proxy.to_httpx_proxy_url() if proxy else None) as session:
         resp = await session.post(BASE_URL, data=data, headers=HEADERS)
-        resp.raise_for_status()
-        return resp.text
+        return _check_response(resp)
