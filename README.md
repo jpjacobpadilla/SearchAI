@@ -104,6 +104,9 @@ To achieve this functionality, SearchAI uses [Playwright](https://github.com/mic
 from websites. In addition to extracting the main content of a page, SearchAI also tries to find metadata on pages, such as
 an author name and twitter handle.
 
+Because search results are untrusted, the browser will not load pages on localhost, private networks, or cloud
+metadata addresses (e.g. `169.254.169.254`), and pages that redirect to one are discarded.
+
 Getting results in markdown ([example](https://github.com/jpjacobpadilla/SearchAI/blob/c8c160a8d57e51ccb1c215ad27d652809a3d6da9/examples/markdown_example.py)):
 
 ```python
