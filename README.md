@@ -160,6 +160,26 @@ results = await async_search(...)
 await results.json(extend=True)
 ```
 
+### Rate limits
+
+SearchAI gets its results from DuckDuckGo, which temporarily blocks IPs that send too many searches in a short
+time. When that happens, SearchAI retries once and then raises a `RateLimitedError`, rather than returning
+an empty list, so you can tell "no results" apart from "blocked". Anything collected before the block, such
+as earlier pages of a multi-page search, is available on `e.results`.
+
+```python
+from search_ai import search, RateLimitedError
+
+try:
+    results = search('python', count=50)
+except RateLimitedError as e:
+    results = e.results  # whatever was collected before the block
+    print(e)             # wait a few minutes, slow down, or use a proxy
+```
+
+Blocks usually lift after a few minutes. If you're running many searches, space them out or use a
+[proxy](#using-proxies). All SearchAI errors inherit from `SearchAIError`.
+
 ## All filters
 
 You can narrow down searches by including filters like so:
